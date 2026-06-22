@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: teatpro_db
+    environment:
+      POSTGRES_USER: theater_admin
+      POSTGRES_PASSWORD: SecretTheaterPassword2026
+      POSTGRES_DB: teatpro_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - teatpro_network
+
+  backend:
+    build: ./backend
+    container_name: teatpro_backend
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: "postgresql://theater_admin:SecretTheaterPassword2026@postgres:5432/teatpro_db?schema=public"
+      JWT_SECRET: "TheaterMegaSecretKey2026"
+    depends_on:
+      - postgres
+    networks:
+      - teatpro_network
+
+  frontend:
+    build: ./frontend
+    container_name: teatpro_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:3001"
+    depends_on:
+      - backend
+    networks:
+      - teatpro_network
+
+networks:
+  teatpro_network:
+    driver: bridge
+
+volumes:
+  pgdata:

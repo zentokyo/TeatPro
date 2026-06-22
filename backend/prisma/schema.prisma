@@ -1,0 +1,404 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==========================================
+// 1. ПОДСИСТЕМА ДОСТУПА И ПОЛЬЗОВАТЕЛЕЙ
+// ==========================================
+
+model Right {
+  id          Int         @id @default(autoincrement()) @map("ID_права")
+  name        String      @db.VarChar(100) @map("Название")
+  code        String      @db.VarChar(50) @map("Код_права")
+  description String      @db.VarChar(255) @map("Описание")
+  roles       RoleRight[]
+
+  @@map("ПРАВО")
+}
+
+model Role {
+  id          Int         @id @default(autoincrement()) @map("ID_роли")
+  name        String      @db.VarChar(100) @map("Название")
+  description String      @db.VarChar(255) @map("Описание")
+  rights      RoleRight[]
+  users       UserRole[]
+
+  @@map("РОЛЬ_ПОЛЬЗОВАТЕЛЯ")
+}
+
+model RoleRight {
+  roleId  Int @map("ID_роли")
+  rightId Int @map("ID_права")
+
+  role  Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  right Right @relation(fields: [rightId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, rightId])
+  @@map("РОЛЬ_ПОЛЬЗОВАТЕЛЯ_Х_ПРАВО")
+}
+
+model User {
+  employeeId Int        @id @map("ID_сотрудника")
+  login      String     @unique @db.VarChar(50) @map("Логин")
+  password   String     @db.VarChar(255) @map("Пароль_хэш")
+  email      String     @db.VarChar(100) @map("Email")
+  createdAt  DateTime   @default(now()) @map("Дата_создания")
+  
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  roles      UserRole[]
+
+  @@map("ПОЛЬЗОВАТЕЛЬ_СИСТЕМЫ")
+}
+
+model UserRole {
+  userId Int @map("ID_пользователя")
+  roleId Int @map("ID_роли")
+
+  user User @relation(fields: [userId], references: [employeeId], onDelete: Cascade, map: "user_role_user_fk")
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade, map: "user_role_role_fk")
+
+  @@id([userId, roleId])
+  @@map("ПОЛЬЗОВАТЕЛЬ_Х_РОЛЬ_ПОЛЬЗОВАТЕЛЯ")
+}
+
+// ==========================================
+// 2. ПОДСИСТЕМА КАДРОВОГО УЧЕТА (HR)
+// ==========================================
+
+model Employee {
+  id         Int        @id @default(autoincrement()) @map("ID_сотрудника")
+  lastName   String     @db.VarChar(50) @map("Фамилия")
+  firstName  String     @db.VarChar(50) @map("Имя")
+  middleName String?    @db.VarChar(50) @map("Отчество")
+  gender     String     @db.VarChar(1) @map("Пол")
+  birthDate  DateTime   @map("Дата_рождения")
+  phone      String     @db.VarChar(20) @map("Телефон")
+  hireDate   DateTime   @map("Дата_найма")
+  status     String     @default("ACTIVE") @map("Статус")
+
+  user              User?
+  actorProfile      ActorProfile?
+  directorProfile   DirectorProfile?
+  lightProfile      LightProfile?
+  ranks             EmployeeRank[]
+  educations        EmployeeEducation[]
+  specialties       EmployeeSpecialty[]
+  assignments       ActorAssignment[]
+  productionGroups  ProductionGroupAssignment[]
+
+  @@map("СОТРУДНИК")
+}
+
+model ActorProfile {
+  employeeId   Int       @id @map("ID_сотрудника")
+  voiceTypeId  Int       @map("ID_Тип_голоса")
+  height       Int       @map("Рост")
+  specialNotes String?   @db.VarChar(255) @map("Особые_приметы")
+
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  voiceType VoiceType @relation(fields: [voiceTypeId], references: [id])
+
+  @@map("ХАРАКТЕРИСТИКИ_АКТЕРА")
+}
+
+model DirectorProfile {
+  employeeId         Int     @id @map("ID_сотрудника")
+  directedPlaysCount Int     @default(0) @map("Количество_постановок")
+  preferredStyle     String? @db.VarChar(255) @map("Режиссерский_стиль")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("ХАРАКТЕРИСТИКИ_РЕЖИССЕРА")
+}
+
+model LightProfile {
+  employeeId      Int     @id @map("ID_сотрудника")
+  consoleType     String? @db.VarChar(100) @map("Световой_пульт")
+  experienceYears Int     @default(0) @map("Стаж_работы_со_светом")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("ХАРАКТЕРИСТИКИ_СВЕТОВИКА")
+}
+
+model VoiceType {
+  id          Int            @id @default(autoincrement()) @map("ID_Тип_голоса")
+  description String         @db.VarChar(100) @map("Описание")
+  actors      ActorProfile[]
+
+  @@map("Тип_голоса")
+}
+
+model Rank {
+  id          Int            @id @default(autoincrement()) @map("ID_звания")
+  name        String         @db.VarChar(100) @map("Название")
+  description String?        @db.VarChar(255) @map("Описание")
+  employees   EmployeeRank[]
+
+  @@map("ЗВАНИЕ")
+}
+
+model EmployeeRank {
+  employeeId        Int      @map("ID_сотрудника")
+  rankId            Int      @map("ID_звания")
+  awardDate         DateTime @map("Дата_получения")
+  certificateNumber String   @db.VarChar(50) @map("Номер_удостоверения")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  rank     Rank     @relation(fields: [rankId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, rankId])
+  @@map("СОТРУДНИК_Х_ЗВАНИЕ")
+}
+
+model EducationInstitution {
+  id        Int                 @id @default(autoincrement()) @map("ID_учебного_заведения")
+  name      String              @db.VarChar(150) @map("Название")
+  city      String              @db.VarChar(50) @map("Город")
+  country   String              @db.VarChar(50) @map("Страна")
+  employees EmployeeEducation[]
+
+  @@map("УЧЕБНОЕ_ЗАВЕДЕНИЕ")
+}
+
+model EmployeeEducation {
+  employeeId    Int                  @map("ID_сотрудника")
+  institutionId Int                  @map("ID_учебного_заведения")
+  gradYear      Int                  @map("Год_окончания_обучения")
+  diplomaNumber String               @db.VarChar(50) @map("Номер_диплома")
+  
+  employee    Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade, map: "employee_education_employee_fk")
+  institution EducationInstitution @relation(fields: [institutionId], references: [id], onDelete: Cascade, map: "employee_education_institution_fk")
+
+  @@id([employeeId, institutionId])
+  @@map("СОТРУДНИК_Х_УЧЕБНОЕ_ЗАВЕДЕНИЕ")
+}
+
+model Category {
+  id          Int           @id @default(autoincrement()) @map("ID_категории")
+  name        String        @db.VarChar(100) @map("Название")
+  description String?       @db.VarChar(255) @map("Описание")
+  specialties Specialty[]
+
+  @@map("КАТЕГОРИЯ")
+}
+
+model Specialty {
+  id          Int                 @id @default(autoincrement()) @map("ID_специальности")
+  categoryId  Int                 @map("ID_категории")
+  name        String              @db.VarChar(100) @map("Название")
+  description String?             @db.VarChar(255) @map("Описание")
+  
+  category    Category            @relation(fields: [categoryId], references: [id])
+  employees   EmployeeSpecialty[]
+
+  @@map("СПЕЦИАЛЬНОСТЬ")
+}
+
+model EmployeeSpecialty {
+  employeeId  Int       @map("ID_сотрудника")
+  specialtyId Int       @map("ID_специальности")
+  startDate   DateTime  @map("Дата_начала")
+
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  specialty   Specialty @relation(fields: [specialtyId], references: [id], onDelete: Cascade)
+  productionGroups ProductionGroupAssignment[]
+
+  @@id([employeeId, specialtyId])
+  @@map("СОТРУДНИК_Х_СПЕЦИАЛЬНОСТЬ")
+}
+
+// ==========================================
+// 3. ПОДСИСТЕМА РЕПЕРТУАРА И КАСТИНГА
+// ==========================================
+
+model Performance {
+  id          Int            @id @default(autoincrement()) @map("ID_спектакля")
+  audienceId  Int            @map("ID_аудитории")
+  genreId     Int            @map("ID_жанра")
+  name        String         @db.VarChar(150) @map("Название")
+  description String?        @db.VarChar(500) @map("Описание")
+  duration    Int            @map("Длительность")
+  basePrice   Decimal        @db.Decimal(10, 2) @map("Базовая_цена")
+
+  audience         Audience                  @relation(fields: [audienceId], references: [id])
+  genre            Genre                     @relation(fields: [genreId], references: [id])
+  roles            PerformanceRole[]
+  shows            Show[]
+  productionGroups ProductionGroupAssignment[]
+
+  @@map("СПЕКТАКЛЬ")
+}
+
+model Genre {
+  id          Int           @id @default(autoincrement()) @map("ID_жанра")
+  name        String        @db.VarChar(100) @map("Название")
+  description String?       @db.VarChar(255) @map("Описание")
+  performances Performance[]
+
+  @@map("ЖАНР")
+}
+
+model Audience {
+  id               Int           @id @default(autoincrement()) @map("ID_аудитории")
+  name             String        @db.VarChar(50) @map("Название")
+  description      String?       @db.VarChar(255) @map("Описание")
+  priceCoefficient Float         @map("Коэффициент_цены")
+  performances     Performance[]
+
+  @@map("ЦЕЛЕВАЯ_АУДИТОРИЯ")
+}
+
+model PerformanceRole {
+  id            Int               @id @default(autoincrement()) @map("ID_роли")
+  performanceId Int               @map("ID_спектакля")
+  roleName      String            @db.VarChar(100) @map("Название_роли")
+  characterType String            @db.VarChar(100) @map("Тип_персонажа")
+
+  performance   Performance       @relation(fields: [performanceId], references: [id], onDelete: Cascade)
+  assignments   ActorAssignment[]
+
+  @@map("РОЛЬ_В_СПЕКТАКЛЕ")
+}
+
+model ActorAssignment {
+  employeeId     Int      @map("ID_сотрудника")
+  roleId         Int      @map("ID_роли")
+  assignmentDate DateTime @map("Дата_утверждения")
+
+  employee Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  role     PerformanceRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([employeeId, roleId])
+  @@map("УТВЕРЖДЕНИЕ_НА_РОЛЬ")
+}
+
+model ProductionGroupAssignment {
+  employeeId    Int      @map("ID_сотрудника")
+  specialtyId   Int      @map("ID_специальности")
+  performanceId Int      @map("ID_спектакля")
+  assignmentDate DateTime @map("Дата_утверждения")
+
+  employeeSpecialty EmployeeSpecialty @relation(fields: [employeeId, specialtyId], references: [employeeId, specialtyId], onDelete: Cascade, map: "production_group_assignment_specialty_fk")
+  performance       Performance       @relation(fields: [performanceId], references: [id], onDelete: Cascade, map: "production_group_assignment_performance_fk")
+  employee          Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade, map: "production_group_assignment_employee_fk")
+
+  @@id([employeeId, specialtyId, performanceId])
+  @@map("УТВЕРЖДЕНИЕ_ПОСТАНОВОЧНОЙ_ГРУППЫ")
+}
+
+model PerformanceStatus {
+  id               Int     @id @default(autoincrement()) @map("ID_статуса_спектакля")
+  name             String  @db.VarChar(50) @map("Название")
+  description      String? @db.VarChar(255) @map("Описание")
+  priceCoefficient Float   @map("Коэффициент_цены")
+  shows            Show[]
+
+  @@map("СТАТУС_СПЕКТАКЛЯ")
+}
+
+// ==========================================
+// 4. ПОДСИСТЕМА ЗАЛОВ, СЕАНСОВ И ПРОДАЖ БИЛЕТОВ
+// ==========================================
+
+model Show {
+  id            Int      @id @default(autoincrement()) @map("ID_показа")
+  performanceId Int      @map("ID_спектакля")
+  statusId      Int      @map("ID_статуса_спектакля")
+  hallId        Int      @map("ID_зала")
+  showDate      DateTime @map("День_проведения_спектакля")
+  startTime     DateTime @map("Точное_время_начала")
+
+  performance Performance       @relation(fields: [performanceId], references: [id])
+  status      PerformanceStatus @relation(fields: [statusId], references: [id])
+  hall        Hall              @relation(fields: [hallId], references: [id])
+  tickets     Ticket[]
+
+  @@unique([id, hallId])
+  @@map("Показы")
+}
+
+model Hall {
+  id          Int         @id @default(autoincrement()) @map("ID_зала")
+  name        String      @db.VarChar(100) @map("Название")
+  description String?     @db.VarChar(255) @map("Описание")
+  shows       Show[]
+  rows        RowHall[]
+  seats       SeatInHall[]
+
+  @@map("ЗАЛ")
+}
+
+model Row {
+  id    Int       @id @default(autoincrement()) @map("ID_ряда")
+  halls RowHall[]
+  seats SeatInHall[]
+
+  @@map("Ряд")
+}
+
+model RowHall {
+  rowId  Int @map("ID_ряда")
+  hallId Int @map("ID_зала")
+
+  row  Row  @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  hall Hall @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  seats SeatInHall[]
+
+  @@id([rowId, hallId])
+  @@map("РЯД_Х_ЗАЛ")
+}
+
+model Seat {
+  seatNumber Int          @id @map("номер_места")
+  seatsInHall SeatInHall[]
+
+  @@map("МЕСТО")
+}
+
+model SeatType {
+  id               Int          @id @default(autoincrement()) @map("ID_типа_места")
+  name             String       @db.VarChar(100) @map("Название")
+  description      String?      @db.VarChar(255) @map("Описание")
+  priceCoefficient Float        @map("Коэффициент_цены")
+  seats            SeatInHall[]
+
+  @@map("ТИП_МЕСТА")
+}
+
+model SeatInHall {
+  rowId      Int  @map("ID_ряда")
+  hallId     Int  @map("ID_зала")
+  seatNumber Int  @map("номер_места")
+  seatTypeId Int  @map("ID_типа_места")
+
+  rowHall  RowHall  @relation(fields: [rowId, hallId], references: [rowId, hallId], onDelete: Cascade)
+  row      Row      @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  hall     Hall     @relation(fields: [hallId], references: [id], onDelete: Cascade)
+  seat     Seat     @relation(fields: [seatNumber], references: [seatNumber], onDelete: Cascade)
+  seatType SeatType @relation(fields: [seatTypeId], references: [id])
+  tickets  Ticket[]
+
+  @@id([rowId, hallId, seatNumber])
+  @@map("МЕСТО_В_ЗАЛЕ")
+}
+
+model Ticket {
+  showId       Int      @map("ID_показа")
+  rowId        Int      @map("ID_ряда")
+  hallId       Int      @map("ID_зала")
+  seatNumber   Int      @map("номер_места")
+  uuid         String   @unique @default(uuid()) @db.VarChar(100) @map("Уникальный_идентификатор")
+  purchaseDate DateTime @default(now()) @map("Дата_покупки")
+  price        Decimal  @db.Decimal(10, 2) @map("Цена_продажи") // Фиксация стоимости на момент покупки для финансового учета
+
+  show       Show       @relation(fields: [showId, hallId], references: [id, hallId])
+  seatInHall SeatInHall @relation(fields: [rowId, hallId, seatNumber], references: [rowId, hallId, seatNumber])
+
+  @@id([showId, rowId, hallId, seatNumber])
+  @@map("БИЛЕТ")
+}
